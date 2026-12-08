@@ -27,6 +27,12 @@ func TestValidateAllowsReadOnlyInvocations(t *testing.T) {
 		{"version", "--client", "-o", "json"},
 		{"auth", "can-i", "list", "pods", "-n", "default"},
 		{"auth", "whoami", "-o", "json"},
+		{"rollout", "status", "deploy/foo", "-n", "default", "--watch=false"},
+		{"rollout", "status", "sts", "foo", "-w", "--timeout=2m", "--revision", "3"},
+		{"rollout", "history", "daemonset/foo", "--revision=3", "-o", "yaml"},
+		{"wait", "pod/foo", "--for=condition=Ready", "--timeout", "60s", "-n", "default"},
+		{"wait", "pods", "--all", "-A", "--for", "delete", "--for=jsonpath={.status.phase}=Running"},
+		{"wait", "pods", "-l", "app=nginx", "--field-selector", "status.phase=Running", "--for=create", "-o", "name"},
 	}
 	for _, args := range cases {
 		if err := Validate(args); err != nil {
@@ -77,6 +83,17 @@ func TestValidateRejects(t *testing.T) {
 		{"auth without subcommand", []string{"auth"}, "subcommands"},
 		{"auth reconcile writes RBAC", []string{"auth", "reconcile", "-f", "/x"}, "subcommands"},
 		{"NUL byte", []string{"get", "pods\x00"}, "NUL"},
+		{"rollout without subcommand", []string{"rollout"}, "subcommands"},
+		{"rollout undo writes", []string{"rollout", "undo", "deploy/foo"}, "subcommands"},
+		{"rollout restart writes", []string{"rollout", "restart", "deploy/foo"}, "subcommands"},
+		{"rollout flag before subcommand", []string{"rollout", "-n", "x", "status", "deploy/foo"}, "subcommands"},
+		{"verb and subcommand in one token", []string{"rollout status", "deploy/foo"}, "not allowed"},
+		{"rollout status file input", []string{"rollout", "status", "-f", "/x"}, "-f"},
+		{"rollout history kustomize", []string{"rollout", "history", "-k", "/x"}, "-k"},
+		{"rollout history file format", []string{"rollout", "history", "deploy/foo", "-o", "jsonpath-file=/etc/passwd"}, "jsonpath-file"},
+		{"wait file input", []string{"wait", "--filename=/etc/passwd", "--for=delete"}, "--filename"},
+		{"wait file format", []string{"wait", "pod/foo", "-o", "go-template-file=/etc/passwd"}, "go-template-file"},
+		{"wait local", []string{"wait", "pod/foo", "--local"}, "--local"},
 	}
 	for _, tc := range cases {
 		err := Validate(tc.args)

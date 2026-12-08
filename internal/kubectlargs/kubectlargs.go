@@ -11,6 +11,7 @@ package kubectlargs
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -61,6 +62,10 @@ var (
 	fClient       = spec{long: "--client"}
 	fList         = spec{long: "--list"}
 	fQuiet        = spec{short: "-q", long: "--quiet"}
+	fAll          = spec{long: "--all"}
+	fTimeout      = spec{long: "--timeout", value: true}
+	fRevision     = spec{long: "--revision", value: true}
+	fWatch        = spec{short: "-w", long: "--watch"}
 
 	// Output formats differ by verb: most use kubectl's printer formats,
 	// explain uses its own. Neither may include the *-file variants
@@ -87,13 +92,21 @@ var verbs = map[string][]spec{
 	"api-versions":  {fReqTimeout},
 	"explain":       {fRecursive, fAPIVersion, fOutputExplain, fReqTimeout},
 	"version":       {fClient, fOutput, fReqTimeout},
-	// auth is further restricted to its read-only subcommands below.
-	"auth": {fNamespace, fAllNamespace, fList, fSubresource, fNoHeaders, fQuiet, fOutput, fReqTimeout},
+	"wait": {
+		fNamespace, fAllNamespace, fSelector, fFieldSel, fAll, fFor, fTimeout, fOutput, fTemplate,
+		fAllowMissing, fReqTimeout,
+	},
 }
 
-// authSubcommands are the only `kubectl auth` subcommands allowed;
-// `auth reconcile` writes RBAC objects.
-var authSubcommands = []string{"can-i", "whoami"}
+var authFlags = []spec{fNamespace, fAllNamespace, fList, fSubresource, fNoHeaders, fQuiet, fOutput, fReqTimeout}
+
+var subcommandVerbs = map[string]map[string][]spec{
+	"auth": {"can-i": authFlags, "whoami": authFlags},
+	"rollout": {
+		"history": {fNamespace, fSelector, fRevision, fOutput, fTemplate, fAllowMissing, fReqTimeout},
+		"status":  {fNamespace, fSelector, fRevision, fWatch, fTimeout, fReqTimeout},
+	},
+}
 
 var printerFormats = []string{
 	"", "json", "yaml", "name", "wide", "jsonpath", "jsonpath-as-json", "go-template", "template", "custom-columns",
@@ -122,10 +135,8 @@ func checkExplainFormat(value string) error {
 }
 
 func sortedVerbs() []string {
-	out := make([]string, 0, len(verbs))
-	for v := range verbs {
-		out = append(out, v)
-	}
+	out := slices.Collect(maps.Keys(verbs))
+	out = slices.AppendSeq(out, maps.Keys(subcommandVerbs))
 	slices.Sort(out)
 	return out
 }
@@ -158,19 +169,21 @@ func Validate(args []string) error {
 		}
 	}
 
-	verb := args[0]
+	verb, rest := args[0], args[1:]
 	flags, ok := verbs[verb]
+	if subcommands, nested := subcommandVerbs[verb]; nested {
+		if len(rest) > 0 {
+			flags, ok = subcommands[rest[0]]
+		}
+		if !ok {
+			return fmt.Errorf("kubectl %s requires one of the subcommands: %s",
+				verb, strings.Join(slices.Sorted(maps.Keys(subcommands)), ", "))
+		}
+		verb, rest = verb+" "+rest[0], rest[1:]
+	}
 	if !ok {
 		return fmt.Errorf("kubectl verb %q is not allowed (the first element must be the verb, with no leading flags); allowed verbs: %s",
 			verb, strings.Join(sortedVerbs(), ", "))
-	}
-
-	rest := args[1:]
-	if verb == "auth" {
-		if len(rest) == 0 || !slices.Contains(authSubcommands, rest[0]) {
-			return fmt.Errorf("kubectl auth requires one of the subcommands: %s", strings.Join(authSubcommands, ", "))
-		}
-		rest = rest[1:]
 	}
 
 	index := make(map[string]spec, len(flags)*2)
