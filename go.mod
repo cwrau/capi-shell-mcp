@@ -4,7 +4,7 @@ go 1.27.1
 
 require (
 	github.com/containers/kubernetes-mcp-server v0.1.3
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/itchyny/gojq v0.12.20
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	golang.org/x/sync v0.25.0
