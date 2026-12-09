@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.2.0](https://github.com/cwrau/capi-shell-mcp/compare/v3.1.0...v3.2.0) (2026-12-09)
+
+
+### Features
+
+* allow wait and rollout status/history in read-only kubectl ([b7a11c3](https://github.com/cwrau/capi-shell-mcp/commit/b7a11c35067cd7ae3145f54867b23bc16fb6adbb))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/google/jsonschema-go to v0.4.4 ([#57](https://github.com/cwrau/capi-shell-mcp/issues/57)) ([949f1a8](https://github.com/cwrau/capi-shell-mcp/commit/949f1a81b286e2fbdab76f4559c127ce661796ec))
+* **deps:** update module github.com/modelcontextprotocol/go-sdk to v1.9.1 ([#54](https://github.com/cwrau/capi-shell-mcp/issues/54)) ([0cb829b](https://github.com/cwrau/capi-shell-mcp/commit/0cb829bf4f859ab6d2f929ec06cf20f416f6bf54))
+
 ## [3.1.0](https://github.com/cwrau/capi-shell-mcp/compare/v3.0.2...v3.1.0) (2026-12-02)
 
 
