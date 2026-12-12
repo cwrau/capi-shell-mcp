@@ -33,6 +33,20 @@ func TestValidateAllowsReadOnlyInvocations(t *testing.T) {
 		{"wait", "pod/foo", "--for=condition=Ready", "--timeout", "60s", "-n", "default"},
 		{"wait", "pods", "--all", "-A", "--for", "delete", "--for=jsonpath={.status.phase}=Running"},
 		{"wait", "pods", "-l", "app=nginx", "--field-selector", "status.phase=Running", "--for=create", "-o", "name"},
+		{"get", "deploy/foo", "-o", "yaml", "--show-managed-fields"},
+		{"top", "pods", "-A", "--sum", "--show-swap"},
+		{"top", "po", "--containers", "-n", "kube-system"},
+		{"top", "node", "--show-capacity", "--use-protocol-buffers=false"},
+		{"top", "nodes"},
+		{"logs", "deploy/foo", "--all-pods", "--ignore-errors", "--pod-running-timeout", "5s"},
+		{"explain", "pods.spec", "-R", "--max-depth", "2"},
+		{"api-resources", "--categories", "all", "--show-managed-fields"},
+		{"auth", "whoami", "-o", "go-template", "--template", "{{.status.userInfo.username}}"},
+		{"api-versions", "--warnings-as-errors", "--match-server-version", "--disable-compression"},
+		{"get", "pods", "--server-print=false"},
+		{"rollout", "history", "deploy/foo", "--revision=2", "-o", "json", "--show-managed-fields"},
+		{"wait", "pod/foo", "--for=condition=Ready", "-o", "yaml", "--show-managed-fields=true"},
+		{"events", "-o", "go-template", "--template", "{{.metadata.name}}", "--allow-missing-template-keys", "--chunk-size", "100", "--show-managed-fields"},
 	}
 	for _, args := range cases {
 		if err := Validate(args); err != nil {
@@ -94,6 +108,17 @@ func TestValidateRejects(t *testing.T) {
 		{"wait file input", []string{"wait", "--filename=/etc/passwd", "--for=delete"}, "--filename"},
 		{"wait file format", []string{"wait", "pod/foo", "-o", "go-template-file=/etc/passwd"}, "go-template-file"},
 		{"wait local", []string{"wait", "pod/foo", "--local"}, "--local"},
+		{"top without subcommand", []string{"top"}, "subcommands"},
+		{"top flag before subcommand", []string{"top", "-A", "pods"}, "subcommands"},
+		{"top node has no all-namespaces", []string{"top", "node", "-A"}, "-A"},
+		{"whoami has no list", []string{"auth", "whoami", "--list"}, "--list"},
+		{"can-i has no output", []string{"auth", "can-i", "get", "pods", "-o", "json"}, "-o"},
+		{"denied verb gives its reason", []string{"exec", "foo"}, "runs commands in containers"},
+		{"denied subcommand gives its reason", []string{"rollout", "undo", "deploy/foo"}, "changes objects"},
+		{"denied flag gives its reason", []string{"get", "pods", "--watch"}, "streams until the call is cancelled"},
+		{"denied short flag gives its reason", []string{"get", "pods", "-w"}, "streams until the call is cancelled"},
+		{"raw stays denied", []string{"get", "--raw", "/metrics"}, "non-resource endpoints"},
+		{"kubelet TLS skip", []string{"logs", "foo", "--insecure-skip-tls-verify-backend"}, "TLS verification"},
 	}
 	for _, tc := range cases {
 		err := Validate(tc.args)
